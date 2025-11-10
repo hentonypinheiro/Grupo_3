@@ -1,0 +1,88 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("photographer") // photographer or client
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  events    Event[]
+  purchases Purchase[]
+}
+
+model Event {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  date        DateTime
+  pricePerPhoto Float
+  shareLink   String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  photographerId String
+  photographer   User   @relation(fields: [photographerId], references: [id], onDelete: Cascade)
+
+  photos    Photo[]
+  purchases Purchase[]
+}
+
+model Photo {
+  id              String   @id @default(cuid())
+  filename        String
+  path            String
+  thumbnail       String?
+  faceDescriptors String?  // JSON string of face descriptors
+  createdAt       DateTime @default(now())
+
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  purchaseItems PurchaseItem[]
+}
+
+model Purchase {
+  id              String   @id @default(cuid())
+  totalAmount     Float
+  platformFee     Float    // 10% commission
+  photographerAmount Float // 90% for photographer
+  status          String   @default("pending") // pending, completed, cancelled
+  paymentMethod   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  clientId String
+  client   User   @relation(fields: [clientId], references: [id])
+
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id])
+
+  items PurchaseItem[]
+}
+
+model PurchaseItem {
+  id String @id @default(cuid())
+
+  purchaseId String
+  purchase   Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+
+  photoId String
+  photo   Photo  @relation(fields: [photoId], references: [id])
+
+  price Float
+
+  @@unique([purchaseId, photoId])
+}
